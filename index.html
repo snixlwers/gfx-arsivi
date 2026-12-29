@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>GFX arşivi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1d211f;--ink:#eceee9;--dim:#a9b0aa;--line:#3a413d;--go:#d8e04a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif}
+header,main{max-width:1320px;margin:auto;padding-inline:max(16px,3vw)}
+header{padding-block:28px 20px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:36px}h2{font-size:26px}
+p{margin:0;color:var(--dim)}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 24px;padding-bottom:64px}
+article:first-child{grid-column:1/-1}
+article>a{display:block;background:#2a2f2c}
+img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.alt{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-top:14px}
+.indir{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;background:var(--go);color:#1b1e12;font-weight:600;text-decoration:none;border-radius:3px}
+.indir:hover{background:#e8ef6e}
+a:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+@media(max-width:720px){main{grid-template-columns:minmax(0,1fr);gap:32px}.indir{width:100%;justify-content:center}}
+</style>
+</head>
+<body>
+<header><h1>GFX arşivi</h1><p>Görseller orijinal boyutunda ve sıkıştırılmadan iner.</p></header>
+<main id="liste"></main>
+<script>
+{
+const liste = document.getElementById('liste');
+const el = (t, o = {}, ...c) => { const e = Object.assign(document.createElement(t), o); e.append(...c); return e; };
+fetch('gorseller.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(v => liste.replaceChildren(...v.map((g, i) => {
+  const tam = `gorseller/${g.dosya}.png`;
+  return el('article', {},
+    el('a', { href: tam, target: '_blank', rel: 'noopener', title: 'Tam boyutta aç' }, el('img', { src: `onizleme/${g.dosya}.jpg`, alt: g.ad, width: 1280, height: 720, loading: i ? 'lazy' : 'eager' })),
+    el('div', { className: 'alt' }, el('div', {}, el('h2', { textContent: g.ad }), el('p', { textContent: [g.tarih, g.boyut, g.mb].filter(Boolean).join(', ') })),
+      el('a', { className: 'indir', href: tam, download: `${g.dosya}.png`, textContent: 'PNG indir' })));
+}))).catch(() => liste.replaceChildren(el('p', { textContent: 'Görseller yüklenemedi. Sayfayı yenile.' })));
+}
+</script>
+</body>
+</html>
