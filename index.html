@@ -24,24 +24,75 @@ img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
 .alt{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-top:14px}
 .indir{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;background:var(--go);color:#1b1e12;font-weight:600;text-decoration:none;border-radius:3px}
 .indir:hover{background:#e8ef6e}
-a:focus-visible{outline:3px solid var(--go);outline-offset:3px}
-@media(max-width:720px){main{grid-template-columns:minmax(0,1fr);gap:32px}.indir{width:100%;justify-content:center}}
+button{font:inherit;border:0;cursor:pointer}.bas{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}.ikinci{background:none;color:var(--ink);border:1px solid var(--line)}.ikinci:hover{background:#2a2f2c}
+dialog{width:min(460px,calc(100vw - 32px));padding:24px;background:#262b28;color:var(--ink);border:1px solid var(--line);border-radius:4px}dialog::backdrop{background:rgb(0 0 0/.65)}
+form{display:grid;gap:16px;margin-top:18px}label{display:grid;gap:6px;font-weight:500}input{width:100%;min-height:44px;padding:9px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:3px}
+.son{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end}#durum{min-height:24px;color:var(--ink)}#durum.hata{color:#ffab98}.indir:disabled{opacity:.55;cursor:default}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+@media(max-width:720px){main{grid-template-columns:minmax(0,1fr);gap:32px}main .indir{width:100%;justify-content:center}}
 </style>
 </head>
 <body>
-<header><h1>GFX arşivi</h1><p>Görseller orijinal boyutunda ve sıkıştırılmadan iner.</p></header>
+<header><h1>GFX arşivi</h1><div class="bas"><p>Görseller orijinal boyutunda ve sıkıştırılmadan iner.</p><button class="indir" id="ekle" type="button">Fotoğraf ekle</button></div></header>
 <main id="liste"></main>
+<dialog id="pencere" aria-labelledby="baslik">
+<h2 id="baslik">Fotoğraf ekle</h2>
+<form id="form">
+<label>Fotoğraf (PNG, JPG veya WebP, en fazla 20 MB)<input id="dosya" type="file" accept="image/png,image/jpeg,image/webp" required></label>
+<label>Görselin adı<input id="ad" maxlength="80" required autocomplete="off"></label>
+<label>Ekleyen (isteğe bağlı)<input id="ekleyen" maxlength="40" autocomplete="nickname"></label>
+<label>Yükleme kodu<input id="kod" type="password" required autocomplete="off"></label>
+<p id="durum" role="status"></p>
+<div class="son"><button class="indir ikinci" id="vazgec" type="button">Vazgeç</button><button class="indir" id="gonder">Yükle</button></div>
+</form>
+</dialog>
 <script>
 {
 const liste = document.getElementById('liste');
 const el = (t, o = {}, ...c) => { const e = Object.assign(document.createElement(t), o); e.append(...c); return e; };
-fetch('gorseller.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(v => liste.replaceChildren(...v.map((g, i) => {
-  const tam = `gorseller/${g.dosya}.png`;
-  return el('article', {},
-    el('a', { href: tam, target: '_blank', rel: 'noopener', title: 'Tam boyutta aç' }, el('img', { src: `onizleme/${g.dosya}.jpg`, alt: g.ad, width: 1280, height: 720, loading: i ? 'lazy' : 'eager' })),
-    el('div', { className: 'alt' }, el('div', {}, el('h2', { textContent: g.ad }), el('p', { textContent: [g.tarih, g.boyut, g.mb].filter(Boolean).join(', ') })),
-      el('a', { className: 'indir', href: tam, download: `${g.dosya}.png`, textContent: 'PNG indir' })));
-}))).catch(() => liste.replaceChildren(el('p', { textContent: 'Görseller yüklenemedi. Sayfayı yenile.' })));
+const SUNUCU = location.hostname === 'localhost' ? 'http://localhost:8792' : 'https://yukle.gfx-arsivi.workers.dev';
+const $ = i => document.getElementById(i);
+const mb = b => (b / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' MB';
+const al = (a, o) => fetch(a, o).then(r => { if (!r.ok) throw 0; return r.json(); });
+const kart = (g, i) => el('article', {},
+  el('a', { href: g.tam, target: '_blank', rel: 'noopener', title: 'Tam boyutta aç' }, el('img', { src: g.kucuk, alt: g.ad, width: 1280, height: 720, loading: i ? 'lazy' : 'eager', onerror() { if (this.src !== g.tam) { this.onerror = null; this.src = g.tam; } } })),
+  el('div', { className: 'alt' }, el('div', {}, el('h2', { textContent: g.ad }), el('p', { textContent: g.bilgi.filter(Boolean).join(', ') })),
+    el('a', { className: 'indir', href: g.indir, download: g.isim, textContent: `${g.tur} indir` })));
+async function yenile() {
+  const [bizim, gelen] = await Promise.allSettled([al('gorseller.json', { cache: 'no-cache' }), al(`${SUNUCU}/liste`)]);
+  const v = [
+    ...(gelen.value || []).map(g => ({ ad: g.ad, tam: `${SUNUCU}/g/${g.id}`, kucuk: `${SUNUCU}/o/${g.id}`, indir: `${SUNUCU}/g/${g.id}?indir`, isim: '', tur: g.uzanti.toUpperCase(), z: g.zaman,
+      bilgi: [g.ekleyen && `Ekleyen: ${g.ekleyen}`, new Date(g.zaman).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }), g.en && `${g.en}×${g.boy}`, mb(g.bayt)] })),
+    ...(bizim.value || []).map((g, i) => { const [a, b, c] = g.tarih.split('.'), tam = `gorseller/${g.dosya}.png`; return { ad: g.ad, tam, kucuk: `onizleme/${g.dosya}.jpg`, indir: tam, isim: `${g.dosya}.png`, tur: 'PNG', z: +new Date(c, b - 1, a) - i, bilgi: [g.tarih, g.boyut, g.mb] }; })
+  ].sort((a, b) => b.z - a.z);
+  liste.replaceChildren(...(v.length ? v.map(kart) : [el('p', { textContent: 'Görseller yüklenemedi. Sayfayı yenile.' })]));
+}
+yenile();
+
+const durum = (t, hata) => { $('durum').textContent = t; $('durum').className = hata ? 'hata' : ''; };
+const gonder = (yol, veri, kod, ilerle) => new Promise((tamam, hata) => {
+  const x = new XMLHttpRequest(); x.open('POST', SUNUCU + yol); x.setRequestHeader('X-Kod', encodeURIComponent(kod)); x.setRequestHeader('Content-Type', 'application/octet-stream');
+  if (ilerle) x.upload.onprogress = e => e.lengthComputable && ilerle(Math.round(e.loaded / e.total * 100));
+  x.onload = () => { let c = {}; try { c = JSON.parse(x.responseText); } catch {} x.status < 300 ? tamam(c) : hata(new Error(c.hata || 'Yüklenemedi. Biraz sonra tekrar dene.')); };
+  x.onerror = () => hata(new Error('Sunucuya ulaşılamadı. İnternetini kontrol edip tekrar dene.')); x.send(veri);
+});
+$('ekle').onclick = () => { durum(''); try { $('kod').value ||= localStorage.kod || ''; $('ekleyen').value ||= localStorage.ekleyen || ''; } catch {} $('pencere').showModal(); };
+$('vazgec').onclick = () => $('pencere').close();
+$('dosya').onchange = () => { const d = $('dosya').files[0]; if (d && !$('ad').value) $('ad').value = d.name.replace(/\.[^.]+$/, '').slice(0, 80); };
+$('form').onsubmit = async e => {
+  e.preventDefault(); const d = $('dosya').files[0], kod = $('kod').value.trim();
+  if (d.size > 20 * 1048576) return durum('Dosya 20 MB sınırını aşıyor.', true);
+  $('gonder').disabled = true;
+  try {
+    const r = await createImageBitmap(d).catch(() => { throw new Error('Bu dosya açılamadı. PNG, JPG veya WebP seç.'); });
+    const k = Math.min(1, 1280 / r.width), c = el('canvas', { width: Math.round(r.width * k), height: Math.round(r.height * k) }), g = c.getContext('2d'); g.fillStyle = '#1d211f'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(r, 0, 0, c.width, c.height);
+    const kucuk = await new Promise(t => c.toBlob(t, 'image/jpeg', .86));
+    const s = await gonder('/yukle?' + new URLSearchParams({ ad: $('ad').value, ekleyen: $('ekleyen').value, en: r.width, boy: r.height }), d, kod, y => durum(`Yükleniyor: %${y}`));
+    await gonder(`/o/${s.id}`, kucuk, kod).catch(() => {});
+    try { localStorage.kod = kod; localStorage.ekleyen = $('ekleyen').value; } catch {}
+    await yenile(); $('dosya').value = $('ad').value = ''; $('pencere').close();
+  } catch (h) { durum(h.message, true); } finally { $('gonder').disabled = false; }
+};
 }
 </script>
 </body>
